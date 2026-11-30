@@ -150,14 +150,55 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
         profile["languages"] = [s.strip() for s in str(lang_val).replace("、", ",").split(",") if s.strip()]
     elif hf.get("languages"):
         profile["languages"] = hf["languages"] if isinstance(hf["languages"], list) else [str(hf["languages"])]
+    cert_val = info_map.get("certificates") or info_map.get("證書") or info_map.get("证书") or info_map.get("資格證書")
+    if cert_val:
+        profile["certificates"] = [s.strip() for s in str(cert_val).replace("、", ",").split(",") if s.strip()]
 
     hard_reqs = extract_hard_requirements(posting["description_text"] or posting["title"])
+    # 粵語必須/母語級、CPA 持證要求 → 直接硬性（用戶粵語學習中、CPA 未持完整證書）
+    for f in hard_reqs:
+        req_low = (f.get("requirement") or "").lower()
+        kind = f.get("kind") or ""
+        if kind == "language" and re.search(r"粵語|粤语|cantonese", req_low) and re.search(r"必須|必须|母語|母语|must", req_low):
+            hard_reqs.append({**f, "must_fail": True})
+        if kind == "certificate" and re.search(r"cpa", req_low) and re.search(
+            r"持有|必須|必须|需取得|须|要求|must|required|qualified|licensed|certified", req_low
+        ):
+            hard_reqs.append({**f, "must_fail": True})
     # location 類要求不硬攔截（交給地區加權處理：命中加分、未命中降分）
     failures = [
         r for r in hard_reqs
-        if r.get("kind") != "location" and not _check_against(dict(profile), r)
+        if r.get("kind") != "location" and (r.get("must_fail") or not _check_against(dict(profile), r))
     ]
     # 聯想能力兜底：規則失敗的要求交由 LLM 語義二次確認（字段命名差異不再誤殺）
+    # ── 證書/語言細粒度策略（降分基於 JD 全部要求，不依賴判定結果）──
+    # 粵語：用戶學習中 → 非「必須/母語級」要求降優先分 8；「必須/母語」仍硬性
+    # CPA：有部分科目基礎 → 非持證硬性要求降優先分 8；「持有/必須持證」仍硬性
+    canto_penalty = 0
+    cpa_penalty = 0
+    for f in hard_reqs:
+        req_low = (f.get("requirement") or "").lower()
+        kind = f.get("kind") or ""
+        if kind == "language" and re.search(r"粵語|粤语|cantonese", req_low) and not re.search(r"必須|必须|母語|母语|must", req_low):
+            canto_penalty = 8
+        if kind == "certificate" and re.search(r"cpa", req_low) and not re.search(r"持有|必須|必须|需取得|须|要求|must|required|qualified|licensed|certified", req_low):
+            cpa_penalty = 8
+    kept = []
+    for f in failures:
+        req_low = (f.get("requirement") or "").lower()
+        kind = f.get("kind") or ""
+        if kind == "language" and re.search(r"粵語|粤语|cantonese", req_low):
+            # 明確「必須/母語級」粵語 → 硬性；其餘已放行（上面只降分）
+            if re.search(r"必須|必须|母語|母语|must", req_low):
+                kept.append(f)
+            continue
+        if kind == "certificate" and re.search(r"cpa", req_low):
+            if re.search(r"持有|必須|必须|需取得|须|要求|must|required|qualified|licensed|certified", req_low):
+                kept.append(f)
+            continue
+        kept.append(f)
+    failures = kept
+
     if failures:
         try:
             failures = _semantic_recheck(db, user_id, dict(profile), failures)
@@ -193,6 +234,34 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
             "requirement": "用戶設置為只投校招，社招崗位已過濾",
             "passed": False,
         })
+
+    # ── 證書/語言細粒度策略（降分基於 JD 全部要求，不依賴判定結果）──
+    # 粵語：用戶學習中 → 非「必須/母語級」要求降優先分 8；「必須/母語」仍硬性
+    # CPA：有部分科目基礎 → 非持證硬性要求降優先分 8；「持有/必須持證」仍硬性
+    canto_penalty = 0
+    cpa_penalty = 0
+    for f in hard_reqs:
+        req_low = (f.get("requirement") or "").lower()
+        kind = f.get("kind") or ""
+        if kind == "language" and re.search(r"粵語|粤语|cantonese", req_low) and not re.search(r"必須|必须|母語|母语|must", req_low):
+            canto_penalty = 8
+        if kind == "certificate" and re.search(r"cpa", req_low) and not re.search(r"持有|必須|必须|需取得|须|要求|must|required|qualified|licensed|certified", req_low):
+            cpa_penalty = 8
+    kept = []
+    for f in failures:
+        req_low = (f.get("requirement") or "").lower()
+        kind = f.get("kind") or ""
+        if kind == "language" and re.search(r"粵語|粤语|cantonese", req_low):
+            # 明確「必須/母語級」粵語 → 硬性；其餘已放行（上面只降分）
+            if re.search(r"必須|必须|母語|母语|must", req_low):
+                kept.append(f)
+            continue
+        if kind == "certificate" and re.search(r"cpa", req_low):
+            if re.search(r"持有|必須|必须|需取得|须|要求|must|required|qualified|licensed|certified", req_low):
+                kept.append(f)
+            continue
+        kept.append(f)
+    failures = kept
 
     if failures:
         db.execute(
@@ -299,7 +368,7 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
                 hk_detail["is_headhunter"] = bool(raw.get("is_headhunter"))
         except Exception:  # noqa: BLE001
             logger.exception("香港公司精細化加權失敗 %s", posting.get("company_name"))
-    priority = min(max(fit_score + loc_adj + campus_adjust + org_adj + hk_adj, 50), 100)
+    priority = min(max(fit_score + loc_adj + campus_adjust + org_adj + hk_adj - canto_penalty - cpa_penalty, 50), 100)
     if contract_penalty:
         priority = min(priority, 70)  # Contract 優先分同樣封頂 70
     breakdown = scored.get("breakdown") or {}
@@ -311,10 +380,17 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
         "hk_adjust": hk_adj,
         "hk_detail": hk_detail,
         "contract_capped": bool(contract_penalty),
+        "canto_penalty": canto_penalty,
+        "cpa_penalty": cpa_penalty,
     })
+    reasons = scored.get("reasons") or []
     if contract_penalty:
-        reasons = scored.get("reasons") or []
         reasons.append("合同工（Contract）崗位：按個人設置貼合度封頂 70")
+    if canto_penalty:
+        reasons.append("粵語能力未達標（學習中）：優先分 -8")
+    if cpa_penalty:
+        reasons.append("CPA 未持完整證書（有部分科目基礎）：優先分 -8")
+    if contract_penalty or canto_penalty or cpa_penalty:
         scored["reasons"] = reasons
 
     db.execute(
