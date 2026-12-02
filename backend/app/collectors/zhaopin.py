@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 COMPANY = "智聯招聘"
 KEYWORDS = ("数据分析", "量化研究", "金融科技", "行业研究", "商业分析")
 CITIES = (("530", "北京"), ("538", "上海"))
-PAGES_PER_KEYWORD = 3
+PAGES_PER_KEYWORD = 5
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
                   "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",

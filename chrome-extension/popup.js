@@ -233,6 +233,14 @@ async function collectJobList() {
     if (!site) {
       throw new Error("當前頁面不是支援的招聘站點（JobsDB/CTgoodjobs/獵聘/前程無憂/智聯）");
     }
+    $("status").textContent = `正在滾動加載更多職位…`;
+    try {
+      await inject(tab, () => {
+        const w = window.__jrpa_sync__;
+        if (w && w.scrollLoadMore) return w.scrollLoadMore(10);
+        return 0;
+      });
+    } catch { /* 忽略 */ }
     $("status").textContent = `正在採集 ${site} 頁面職位…`;
     const frames = await inject(tab, (s) => {
       const w = window.__jrpa_sync__;

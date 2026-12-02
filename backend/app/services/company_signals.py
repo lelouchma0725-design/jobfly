@@ -48,21 +48,31 @@ def classify_company(db: Session, company_name: str, job_hint: str) -> dict:
             logger.exception("公司分類失敗 %s", company_name)
             out = {}
         industry = str(out.get("company_industry") or "other")
-        size = str(out.get("size_bucket") or "unknown")
+        region = str(out.get("region") or "hk")
+        headcount = out.get("headcount")
+        try:
+            headcount = int(headcount) if headcount is not None else None
+        except (TypeError, ValueError):
+            headcount = None
+        size = size_bucket_for(headcount, region)
+        parent = str(out.get("parent_background") or "other")
         db.execute(
             text(
                 "INSERT INTO company_profiles (company_name, industry, size_bucket, region, extra) "
-                "VALUES (:n, :i, :s, 'hk', CAST(:e AS jsonb)) "
+                "VALUES (:n, :i, :s, :r, CAST(:e AS jsonb)) "
                 "ON CONFLICT (company_name) DO UPDATE SET industry=EXCLUDED.industry, "
-                "size_bucket=EXCLUDED.size_bucket, extra=EXCLUDED.extra, updated_at=now()"
+                "size_bucket=EXCLUDED.size_bucket, region=EXCLUDED.region, extra=EXCLUDED.extra, updated_at=now()"
             ),
-            {"n": company_name, "i": industry, "s": size,
-             "e": j({"size_note": str(out.get("company_size_note") or "")})},
+            {"n": company_name, "i": industry, "s": size, "r": region,
+             "e": j({"size_note": str(out.get("company_size_note") or ""),
+                     "headcount": headcount, "parent_background": parent})},
         )
         db.commit()
         return {
             "company_industry": industry,
             "size_bucket": size,
+            "region": region,
+            "parent_background": parent,
             "job_industry": str(out.get("job_industry") or "other"),
         }
     extra = loads_json(row.get("extra")) if isinstance(row.get("extra"), str) else (row.get("extra") or {})
@@ -76,25 +86,33 @@ def classify_company(db: Session, company_name: str, job_hint: str) -> dict:
     return {
         "company_industry": row["industry"],
         "size_bucket": row["size_bucket"],
+        "region": row.get("region") or "hk",
+        "parent_background": (extra or {}).get("parent_background") or "other",
         "job_industry": job_industry,
     }
 
 
 def hk_adjust(sig: dict) -> tuple[int, dict]:
-    """香港崗位精細化加權。返回 (調整分, 明細)。"""
+    """公司精細化加權（地區差異標準）。返回 (調整分, 明細)。"""
     size_adj = SIZE_ADJ.get(sig.get("size_bucket") or "unknown", 0)
     industry_adj = INDUSTRY_ADJ.get(sig.get("company_industry") or "other", 0)
     ci = sig.get("company_industry") or "other"
     ji = sig.get("job_industry") or "other"
     align = "same" if ci != "other" and ci == ji else ("diff" if ci != "other" and ji != "other" else "unknown")
     align_adj = ALIGN_ADJ[align]
+    parent_adj = 0
+    if (sig.get("region") or "hk") == "hk":
+        parent_adj = PARENT_ADJ.get(sig.get("parent_background") or "other", 0)
     detail = {
         "company_industry": ci,
         "size_bucket": sig.get("size_bucket") or "unknown",
+        "region": sig.get("region") or "hk",
+        "parent_background": sig.get("parent_background") or "other",
         "job_industry": ji,
         "size_adjust": size_adj,
         "industry_adjust": industry_adj,
         "align_adjust": align_adj,
-        "hk_adjust_total": size_adj + industry_adj + align_adj,
+        "parent_adjust": parent_adj,
+        "hk_adjust_total": size_adj + industry_adj + align_adj + parent_adj,
     }
-    return size_adj + industry_adj + align_adj, detail
+    return size_adj + industry_adj + align_adj + parent_adj, detail

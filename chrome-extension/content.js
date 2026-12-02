@@ -292,6 +292,22 @@
     return "";
   }
 
+  // 自動滾動加載更多（無限滾動列表），每次 1.2 秒，最多 12 次
+  function syncScrollLoadMore(maxRounds) {
+    let loaded = 0;
+    const rounds = Math.min(maxRounds || 10, 15);
+    for (let i = 0; i < rounds; i++) {
+      const before = document.querySelectorAll("a[href]").length;
+      window.scrollTo(0, document.body.scrollHeight);
+      const end = new Date().getTime() + 1200;
+      while (new Date().getTime() < end) { /* 忙等 1.2 秒 */ }
+      const after = document.querySelectorAll("a[href]").length;
+      if (after === before && i >= 2) break; // 連續無新內容 → 到底
+      loaded = after;
+    }
+    return loaded;
+  }
+
   function syncCollectJobList(siteKey) {
     const conf = JOB_LIST_SITES[siteKey] || JOB_LIST_SITES.zhaopin;
     const anchorsAll = Array.from(document.querySelectorAll("a[href]")).filter((a) =>
@@ -414,6 +430,7 @@
     panel: syncPanel,
     detectPageType,
     collectJobList: syncCollectJobList,
+    scrollLoadMore: syncScrollLoadMore,
   };
   window.__jrpa_run_v4__ = true;
 })();
