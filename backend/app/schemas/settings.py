@@ -25,6 +25,7 @@ class SettingsUpdate(BaseModel):
     location_weight: int | None = Field(default=None, ge=0, le=25)
     org_preference: Literal["headquarter", "branch", "both"] | None = None
     accept_contract_hk: bool | None = None
+    size_penalties: dict | None = None
 
     @field_validator("timezone")
     @classmethod

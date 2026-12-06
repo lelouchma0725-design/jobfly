@@ -350,6 +350,7 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
     hk_detail = {}
     if posting.get("source") == "jobsdb":
         try:
+            from app.core.jsonutil import loads_json
             from app.services.company_signals import classify_company, hk_adjust
 
             company = (posting.get("company_name") or "").strip()
@@ -357,13 +358,20 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
             # 獵頭發布的崗位：用實際僱主做分類
             raw = posting.get("raw") or {}
             if isinstance(raw, str):
-                from app.core.jsonutil import loads_json
                 raw = loads_json(raw) or {}
             employer = str(raw.get("actual_employer") or "").strip()
             classify_name = employer or company
+            # 用戶自定義規模扣分偏好
+            sp = db.execute(
+                text("SELECT size_penalties FROM user_settings WHERE user_id=:u"),
+                {"u": user_id},
+            ).mappings().first()
+            size_map = None
+            if sp and sp.get("size_penalties"):
+                size_map = sp["size_penalties"] if isinstance(sp["size_penalties"], dict) else (loads_json(sp["size_penalties"]) if isinstance(sp["size_penalties"], str) else None)
             if classify_name and classify_name not in ("RPA採集", "Jobsdb", "—"):
                 sig = classify_company(db, classify_name, job_hint)
-                hk_adj, hk_detail = hk_adjust(sig)
+                hk_adj, hk_detail = hk_adjust(sig, size_adj_map=size_map)
                 hk_detail["classify_company"] = classify_name
                 hk_detail["is_headhunter"] = bool(raw.get("is_headhunter"))
         except Exception:  # noqa: BLE001

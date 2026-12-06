@@ -16,6 +16,7 @@ type Settings = {
   campus_preference: "campus" | "society" | "both";
   org_preference: "headquarter" | "branch" | "both";
   accept_contract_hk: boolean;
+  size_penalties: { small: number; medium: number; large: number; unknown: number };
 };
 
 const DEFAULTS: Settings = {
@@ -33,6 +34,7 @@ const DEFAULTS: Settings = {
   campus_preference: "both",
   org_preference: "both",
   accept_contract_hk: false,
+  size_penalties: { small: -20, medium: -10, large: 0, unknown: -10 },
 };
 
 type PushChannels = Record<string, string>;
@@ -188,6 +190,33 @@ export default function Settings() {
             />
             接受 Contract 合同工崗位（默認不接受：此類崗位硬性過濾並沉底）
           </label>
+
+          <h3>公司規模扣分偏好（負數=扣分，大公司默認不扣）</h3>
+          {(
+            [
+              ["small", "小公司（香港≤50人/大陸≤100人）"],
+              ["medium", "中型公司（香港51-200人/大陸101-1000人）"],
+              ["large", "大公司（香港>200人/大陸>1000人）"],
+              ["unknown", "人數未知的公司"],
+            ] as const
+          ).map(([key, label]) => (
+            <label className="row" key={key}>
+              {label}：
+              <input
+                type="number"
+                min={-50}
+                max={50}
+                step={1}
+                style={{ width: 70, marginLeft: 8 }}
+                value={s.size_penalties?.[key] ?? 0}
+                onChange={(e) => {
+                  const v = Number(e.target.value || 0);
+                  save({ size_penalties: { ...(s.size_penalties ?? {}), [key]: v } });
+                }}
+              />
+              分
+            </label>
+          ))}
 
           <h3>自動投遞模式</h3>
           {(

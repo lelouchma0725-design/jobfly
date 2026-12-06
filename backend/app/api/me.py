@@ -171,6 +171,8 @@ def update_settings(user: CurrentUser, db: DB, payload: SettingsUpdate) -> dict:
     fields = payload.model_dump(exclude_none=True)
     if "preferred_locations" in fields:
         fields["preferred_locations"] = j(fields["preferred_locations"] or [])
+    if "size_penalties" in fields and fields["size_penalties"] is not None:
+        fields["size_penalties"] = j(fields["size_penalties"])
     if not fields:
         return read_settings(user, db)
     set_clause = ", ".join(f"{k} = :{k}" for k in fields)

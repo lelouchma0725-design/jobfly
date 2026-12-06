@@ -92,9 +92,10 @@ def classify_company(db: Session, company_name: str, job_hint: str) -> dict:
     }
 
 
-def hk_adjust(sig: dict) -> tuple[int, dict]:
-    """公司精細化加權（地區差異標準）。返回 (調整分, 明細)。"""
-    size_adj = SIZE_ADJ.get(sig.get("size_bucket") or "unknown", 0)
+def hk_adjust(sig: dict, size_adj_map: dict | None = None) -> tuple[int, dict]:
+    """公司精細化加權（地區差異標準 + 用戶可調規模扣分）。返回 (調整分, 明細)。"""
+    size_map = size_adj_map or DEFAULT_SIZE_ADJ
+    size_adj = size_map.get(sig.get("size_bucket") or "unknown", size_map.get("unknown", 0))
     industry_adj = INDUSTRY_ADJ.get(sig.get("company_industry") or "other", 0)
     ci = sig.get("company_industry") or "other"
     ji = sig.get("job_industry") or "other"
