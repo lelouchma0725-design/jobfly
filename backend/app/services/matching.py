@@ -6,12 +6,15 @@
 """
 from __future__ import annotations
 
+import logging
 import re
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.jsonutil import j
+
+logger = logging.getLogger(__name__)
 from app.core.llm import chat_json
 
 _HARD_SYSTEM = """

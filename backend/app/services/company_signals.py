@@ -1,10 +1,14 @@
-"""公司信號：行業/規模/地區分類（LLM + 緩存）與香港崗位精細化加權。
+"""公司信號：行業/規模/地區分類（LLM + 緩存）與公司精細化加權。
 
-v1 規則（可由用戶調整）：
-- 規模：small(0-50) -5；medium(50-200) 0；large(200+) +5；unknown 0
-- 行業：insurance -6；tech +4；finance +4；other 0
-- 崗位-公司行業一致：+4；不一致 -3；unknown 0
-總調整區間 [-14, +13]，作用於 priority_score（貼合度 match_score 不變）。
+地區差異化大中小標準（用戶確認）：
+- 香港：≤50 小 / 51-200 中 / >200 大
+- 大陸：≤100 小 / 101-1000 中 / >1000 大
+
+規模扣分偏好（默認值，用戶可在投遞設置調整）：
+- 大公司 0、中型 -10、小 -20、未知 -10
+
+行業：保險 -10、保險科技/科技/金融 +8；崗位-公司行業一致 +6、不一致 -5。
+資方背景（僅香港崗位）：外資 +5、港資/中資 0。
 """
 from __future__ import annotations
 
@@ -18,20 +22,37 @@ from app.core.llm import chat_json
 
 logger = logging.getLogger(__name__)
 
-CLASSIFY_SYSTEM = """你是香港求職市場分析師。根據公司名與崗位信息，輸出 JSON：
+CLASSIFY_SYSTEM = """你是求職市場分析師。根據公司名與崗位信息，輸出 JSON：
 {"company_industry": "tech|finance|insurance|insurtech|other",
- "size_bucket": "small|medium|large|unknown",
- "job_industry": "tech|finance|insurance|other",
+ "headcount": 員工人數估算（整數；無法判斷填 null）,
+ "region": "hk|cn|other",
+ "parent_background": "foreign|hk|mainland|other",
+ "job_industry": "tech|finance|insurance|insurtech|other",
  "company_size_note": "一句話說明規模判斷依據"}
 規則：
-- size_bucket 按員工人數：small=0-50 人；medium=50-200 人；large=200 人以上；無法判斷填 unknown
+- headcount：根據公開信息（LinkedIn/官網/招聘站/行業認知）估算員工總數，拿不準填 null
+- region：公司主要經營地區（香港→hk；中國大陸→cn；其他→other）
+- parent_background：資方背景（外資→foreign；港資→hk；中資→mainland；其他/不清楚→other）
 - company_industry：傳統保險/經紀行→insurance；保險科技(InsurTech)/數字保險→insurtech；銀行/券商/資管/基金/對沖→finance；軟件/互聯網/IT/數據/AI→tech；其他→other
 - job_industry：按崗位標題+職責判斷屬於哪類
 - 只輸出 JSON，不要其他文字"""
 
-SIZE_ADJ = {"small": -10, "medium": 0, "large": 10, "unknown": 0}
+
+def size_bucket_for(headcount: int | None, region: str) -> str:
+    """地區差異化大中小標準。"""
+    if not headcount:
+        return "unknown"
+    if region == "hk":
+        return "small" if headcount <= 50 else ("medium" if headcount <= 200 else "large")
+    if region == "cn":
+        return "small" if headcount <= 100 else ("medium" if headcount <= 1000 else "large")
+    return "small" if headcount <= 100 else ("medium" if headcount <= 1000 else "large")
+
+
+DEFAULT_SIZE_ADJ = {"large": 0, "medium": -10, "small": -20, "unknown": -10}
 INDUSTRY_ADJ = {"insurance": -10, "insurtech": 8, "tech": 8, "finance": 8, "other": 0}
 ALIGN_ADJ = {"same": 6, "diff": -5, "unknown": 0}
+PARENT_ADJ = {"foreign": 5, "hk": 0, "mainland": 0, "other": 0}
 
 
 def classify_company(db: Session, company_name: str, job_hint: str) -> dict:
