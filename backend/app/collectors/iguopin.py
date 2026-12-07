@@ -106,8 +106,9 @@ class IguopinCollector:
                     continue
                 if not items:
                     consecutive_empty += 1
-                    if consecutive_empty >= 5:
-                        break  # 連續 5 個空頁才停（偶發空響應容忍）
+                    if consecutive_empty >= 3:
+                        last_ok_page = page  # 斷點推進到當前頁（限流時讓位，下輪續採）
+                        break
                     time.sleep(6.0)  # 冷卻後繼續下一頁
                     continue
                 consecutive_empty = 0
@@ -160,7 +161,7 @@ class IguopinCollector:
                     break
         finally:
             client.close()
-            # 保存斷點：翻到最後成功頁 +1；到達 59 頁視為一輪完成，重置
+            # 保存斷點：下一輪從最後嘗試頁 +1 繼續；到達 59 頁視為一輪完成，重置
             try:
                 next_page = 1 if last_ok_page >= 58 else last_ok_page + 1
                 _s = _SL()
