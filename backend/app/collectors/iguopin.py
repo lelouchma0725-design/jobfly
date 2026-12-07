@@ -63,8 +63,24 @@ class IguopinCollector:
         seen: set[str] = set()
         consecutive_empty = 0
         client = httpx.Client(headers=HEADERS, timeout=30)
+        # 斷點續採：每日輪流深採（記錄上次頁碼，翻滿 60 頁後重置）
+        from sqlalchemy import text as _text
+
+        from app.db import SessionLocal as _SL
+
+        start_page = 1
+        _s = _SL()
         try:
-            for page in range(1, 60):
+            _cur = _s.execute(_text("SELECT cursor FROM collector_cursors WHERE source='iguopin'")).first()
+            if _cur:
+                start_page = max(1, int((_cur[0] or {}).get("page", 1)))
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            _s.close()
+        last_ok_page = start_page - 1
+        try:
+            for page in range(start_page, 60):
                 try:
                     items = []
                     for attempt in range(3):  # API 偶發空響應 → 重試
@@ -95,6 +111,7 @@ class IguopinCollector:
                     time.sleep(6.0)  # 冷卻後繼續下一頁
                     continue
                 consecutive_empty = 0
+                last_ok_page = page
                 for it in items:
                     key = str(it.get("job_id") or "")
                     if not key or key in seen:
@@ -143,4 +160,19 @@ class IguopinCollector:
                     break
         finally:
             client.close()
+            # 保存斷點：翻到最後成功頁 +1；到達 59 頁視為一輪完成，重置
+            try:
+                next_page = 1 if last_ok_page >= 58 else last_ok_page + 1
+                _s = _SL()
+                _s.execute(
+                    _text(
+                        "INSERT INTO collector_cursors (source, cursor) VALUES ('iguopin', CAST(:c AS jsonb)) "
+                        "ON CONFLICT (source) DO UPDATE SET cursor=EXCLUDED.cursor, updated_at=now()"
+                    ),
+                    {"c": f'{{"page": {next_page}}}'},
+                )
+                _s.commit()
+                _s.close()
+            except Exception:  # noqa: BLE001
+                pass
         return postings

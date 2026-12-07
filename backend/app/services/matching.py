@@ -229,7 +229,7 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
             "passed": False,
         })
     elif is_campus and years >= 1:
-        campus_adjust = -15  # 校招職級不適配（有工作經歷）降權
+        campus_adjust = -10  # 校招職級不適配（有工作經歷）降權
     elif (not is_campus) and preference == "campus":
         failures.append({
             "field": "campus_preference",
@@ -351,7 +351,7 @@ def score_posting(db: Session, user_id: str, posting_id: str) -> dict:
     org_adj = _org_adjust(db, user_id, posting.get("org_level") or "unknown")
     hk_adj = 0
     hk_detail = {}
-    if posting.get("source") == "jobsdb":
+    if posting.get("source") in ("jobsdb", "zhaopin"):
         try:
             from app.core.jsonutil import loads_json
             from app.services.company_signals import classify_company, hk_adjust
