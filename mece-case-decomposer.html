@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MECE 咨詢案例拆解器 · Root Cause 分析</title>
+<style>
+  :root {
+    --navy: #0f2547;
+    --navy-2: #16324f;
+    --teal: #17a2b8;
+    --teal-dark: #0e7c8f;
+    --amber: #f0ad4e;
+    --ink: #1c2733;
+    --muted: #5b6b7c;
+    --line: #e2e8f0;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --ok: #1f9d55;
+    --warn: #c05621;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 80px; }
+  header.hero {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 55%, #1b3f60 100%);
+    color: #fff; border-radius: 18px; padding: 30px 32px; position: relative; overflow: hidden;
+    box-shadow: 0 12px 30px rgba(15,37,71,.25);
+  }
+  header.hero::after {
+    content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(23,162,184,.35), transparent 70%);
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: .5px; }
+  .hero p { margin: 0; color: #cdd9e6; max-width: 720px; }
+  .badges { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+    padding: 5px 12px; border-radius: 999px; font-size: 12.5px; color: #eaf1f8;
+  }
+  .badge b { color: #ffd27f; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 22px 24px; margin-top: 18px; box-shadow: 0 2px 8px rgba(15,37,71,.05);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 18px; color: var(--navy); }
+  .card .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+  .stepnum {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 50%; background: var(--teal); color: #fff;
+    font-weight: 700; font-size: 13px; margin-right: 8px; vertical-align: -4px;
+  }
+  textarea {
+    width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; font: inherit; font-size: 14.5px; color: var(--ink); resize: vertical;
+    background: #fbfcfe; outline: none; transition: border .15s, box-shadow .15s;
+  }
+  textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(23,162,184,.15); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; border: none; cursor: pointer;
+    border-radius: 9px; padding: 11px 18px; font: inherit; font-weight: 600; font-size: 14.5px;
+    transition: transform .05s, background .15s, box-shadow .15s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--teal); color: #fff; }
+  .btn-primary:hover { background: var(--teal-dark); }
+  .btn-ai { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; }
+  .btn-ai:hover { filter: brightness(1.08); }
+  .btn-ghost { background: #eef2f7; color: var(--navy); }
+  .btn-ghost:hover { background: #e0e7ef; }
+  .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 7px; }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chip {
+    border: 1px solid var(--line); background: #f8fafc; color: var(--ink);
+    border-radius: 999px; padding: 7px 14px; cursor: pointer; font-size: 13.5px; transition: .12s;
+  }
+  .chip:hover { border-color: var(--teal); }
+  .chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip .fname { font-weight: 700; }
+  .chip .fwhen { opacity: .75; font-size: 12px; margin-left: 4px; }
+  .api-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 10px; }
+  @media (max-width: 720px) { .api-grid { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field input {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 14px;
+    background: #fbfcfe; outline: none;
+  }
+  .field input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(23,162,184,.15); }
+  details { margin-top: 14px; }
+  details summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 14px; }
+  .note { font-size: 13px; color: var(--muted); }
+  .output {
+    background: #0d1726; color: #e7eef7; border-radius: 14px; padding: 24px 26px; margin-top: 18px;
+    font-size: 14.5px; line-height: 1.7; overflow-x: auto; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .output:empty::before { content: "拆解結果會顯示在這裡…"; color: #6b7c94; }
+  .status { margin-top: 12px; font-size: 14px; color: var(--muted); min-height: 22px; }
+  .status.err { color: var(--warn); }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* markdown rendering */
+  .output h1, .output h2, .output h3, .output h4 { color: #ffd27f; margin: 1.1em 0 .4em; line-height: 1.3; }
+  .output h1 { font-size: 20px; border-bottom: 1px solid #2a3a52; padding-bottom: 8px; }
+  .output h2 { font-size: 17px; }
+  .output h3 { font-size: 15px; color: #8bd4e0; }
+  .output ul, .output ol { padding-left: 22px; }
+  .output li { margin: 3px 0; }
+  .output strong { color: #ffd27f; }
+  .output code { background: #1b2a40; padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .output pre { background: #14202f; padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+  .output pre code { background: none; padding: 0; }
+  .output blockquote { border-left: 3px solid var(--teal); margin: 8px 0; padding: 2px 14px; color: #b9c7d8; }
+  .output table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+  .output th, .output td { border: 1px solid #2a3a52; padding: 7px 10px; text-align: left; }
+  .output th { background: #152437; color: #ffd27f; }
+  .output tr:nth-child(even) td { background: #101c2e; }
+  .output a { color: #8bd4e0; }
+  .output hr { border: none; border-top: 1px solid #2a3a52; margin: 14px 0; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>🧭 MECE 咨詢案例拆解器</h1>
+    <p>把一團模糊的商業問題，拆成「互相獨立、完全窮盡」的議題樹，逐層提出假設、規劃驗證，最後收斂到可執行的 <strong>Root Cause</strong>。</p>
+    <div class="badges">
+      <span class="badge"><b>M</b>utually <b>E</b>xclusive 互斥</span>
+      <span class="badge"><b>C</b>ollectively <b>E</b>xhaustive 窮盡</span>
+      <span class="badge">① 問題定義 → ② 議題樹 → ③ 假設排序 → ④ 驗證 → ⑤ 根因</span>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2><span class="stepnum">1</span>貼上你的咨詢案例</h2>
+    <p class="hint">症狀、背景、數據、時間範圍都放進來，資訊越完整，拆解越準。</p>
+    <textarea id="caseInput" placeholder="例：某連鎖餐飲品牌過去一年同店營收下滑 18%，來客數下降 22%，客單價上升 5%；毛利率從 62% 掉到 55%；期間外送平台抽成提高、食材成本上漲…"></textarea>
+    <div class="row" style="margin-top:12px;">
+      <button class="btn btn-ghost btn-sm" id="btnExample">載入範例</button>
+      <button class="btn btn-ghost btn-sm" id="btnClear">清空</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="stepnum">2</span>選擇拆解框架</h2>
+    <p class="hint">框架是 MECE 議題樹的「第一刀」，選最貼近問題本質的那一個。</p>
+    <div class="chips" id="frameworkChips"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="stepnum">3</span>執行拆解</h2>
+    <div class="row">
+      <button class="btn btn-primary" id="btnGuided">🔍 引導式拆解（免 API，產生結構化報告）</button>
+      <button class="btn btn-ai" id="btnAI">🤖 AI 一鍵拆解（直接給 Root Cause）</button>
+      <button class="btn btn-ghost" id="btnCopyPrompt">📋 複製拆解提示詞</button>
+    </div>
+
+    <details id="apiDetails">
+      <summary>🔑 AI 模式設定（OpenAI 相容 API，可接 DeepSeek / OpenAI）</summary>
+      <div class="api-grid">
+        <div class="field">
+          <label>Base URL</label>
+          <input id="apiBase" placeholder="https://api.deepseek.com" value="https://api.deepseek.com">
+        </div>
+        <div class="field">
+          <label>Model</label>
+          <input id="apiModel" placeholder="deepseek-chat" value="deepseek-chat">
+        </div>
+        <div class="field">
+          <label>API Key</label>
+          <input id="apiKey" type="password" placeholder="sk-...（僅存在你的瀏覽器 localStorage）">
+        </div>
+      </div>
+      <p class="note" style="margin-top:10px;">
+        沒有 API Key 也沒關係——點「📋 複製拆解提示詞」，貼到 DeepSeek Harness 對話框就能得到完整分析。Key 只保存在本機 localStorage，僅發送到你填寫的 Base URL。
+      </p>
+    </details>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="stepnum">4</span>拆解結果</h2>
+    <div class="output" id="output"></div>
+    <div class="toolbar">
+      <button class="btn btn-ghost btn-sm" id="btnCopyReport">📋 複製報告</button>
+      <button class="btn btn-ghost btn-sm" id="btnDownload">⬇️ 下載 .md</button>
+    </div>
+  </div>
+
+  <footer>
+    MECE 檢核提醒：每一層分支須「互斥不重疊、窮盡無遺漏」；同一層要用同一個維度切；葉節點必須是「可驗證的假設」而非結論。
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ============ 1. 拆解框架資料（MECE 議題樹） ============ */
+const FRAMEWORKS = [
+  {
+    key: "profit", icon: "💰", name: "利潤樹 Profit Tree", when: "營收 / 獲利 / 成本",
+    root: "獲利 = 收入 − 成本",
+    tree: [
+      { label: "收入 Revenue", children: [
+        { label: "銷量 Volume", children: [
+          { label: "市場規模", h: "整體市場規模萎縮，蛋糕變小導致銷量下滑", d: "市場總量與成長率，對比歷史與同業" },
+          { label: "市占率", h: "市占率被競爭者侵蝕，客戶流向對手", d: "自家 vs 競品市占率趨勢、客戶流失率、贏單率" },
+          { label: "渠道覆蓋", h: "通路 / 渠道覆蓋不足或失效，觸及不到客戶", d: "分渠道銷量、鋪貨率、渠道存貨週轉" }
+        ]},
+        { label: "單價 Price", children: [
+          { label: "定價策略", h: "定價偏高（傷銷量）或偏低（傷收入）", d: "價格彈性、競品價格帶、成交均價" },
+          { label: "折扣促銷", h: "過度折扣 / 促銷侵蝕實際成交價", d: "折扣率、促銷營收佔比、原價 vs 成交價" },
+          { label: "產品組合", h: "產品組合偏離高毛利 / 暢銷品，拉低均價", d: "各產品線營收與毛利佔比、組合變化" }
+        ]}
+      ]},
+      { label: "成本 Cost", children: [
+        { label: "變動成本", children: [
+          { label: "原材料", h: "原物料採購成本上升侵蝕毛利", d: "採購單價、供應商報價、BOM 成本趨勢" },
+          { label: "直接人工", h: "直接人工成本上升或生產力下降", d: "單位人工成本、工時、人均產出" },
+          { label: "運輸物流", h: "物流 / 運輸成本上升", d: "單位運費、路線效率、燃油 / 運力成本" }
+        ]},
+        { label: "固定成本", children: [
+          { label: "租金設備", h: "固定資產 / 租金負擔過重（攤提高）", d: "租金、產能利用率、單位攤提" },
+          { label: "管理費用", h: "管理 / 間接費用（SG&A）失控", d: "SG&A 佔營收比、各項費用明細趨勢" },
+          { label: "折舊", h: "折舊攤提過高（過度投資、利用率不足）", d: "折舊、投資回報、資產利用率" }
+        ]}
+      ]}
+    ]
+  },
+  {
+    key: "inout", icon: "🌐", name: "內部 vs 外部", when: "策略 / 全局診斷",
+    root: "問題 = 外部環境因素 + 內部能力因素",
+    tree: [
+      { label: "外部因素 External", children: [
+        { label: "市場需求", h: "需求總量或結構發生變化", d: "市場規模與成長率、需求結構變遷" },
+        { label: "競爭環境", h: "競爭加劇、新進者或替代品出現", d: "競品動作、市占、差異化程度" },
+        { label: "政策法規", h: "法規 / 政策變動造成衝擊", d: "政策文本、合規成本、准入變化" },
+        { label: "經濟總體", h: "景氣、匯率、利率、原物料等總經衝擊", d: "總經指標、匯率 / 利率 / 商品價格" },
+        { label: "技術變革", h: "技術替代或顛覆既有模式", d: "技術趨勢、R&D 投入、數位化滲透" }
+      ]},
+      { label: "內部因素 Internal", children: [
+        { label: "策略定位", h: "策略模糊、失焦或與市場脫節", d: "策略文件、定位聲明、資源配置" },
+        { label: "組織人才", h: "組織架構 / 人才 / 文化問題", d: "組織圖、離職率、關鍵人才缺口、文化調研" },
+        { label: "營運流程", h: "流程效率或品質問題", d: "流程週期、良率、瓶頸、單位成本" },
+        { label: "產品服務", h: "產品力 / 服務力不足", d: "NPS、退貨率、產品組合、客戶抱怨" },
+        { label: "財務資源", h: "資本或現金流限制約束發展", d: "現金流、負債、融資能力" }
+      ]}
+    ]
+  },
+  {
+    key: "5m1e", icon: "⚙️", name: "人機料法環測 5M1E", when: "營運 / 品質 / 流程",
+    root: "營運問題 = 人 × 機 × 料 × 法 × 環 × 測",
+    tree: [
+      { label: "人 Man", children: [
+        { label: "人力 / 技能", h: "人力不足或技能不足", d: "編制、技能盤點、訓練時數" },
+        { label: "訓練 / 士氣", h: "訓練不足或士氣低落", d: "離職率、滿意度、出勤" }
+      ]},
+      { label: "機 Machine", children: [
+        { label: "設備能力", h: "設備老舊或產能不足", d: "設備稼動率、OEE、機齡" },
+        { label: "停機 / 瓶頸", h: "頻繁停機或存在瓶頸", d: "停機時數、瓶頸站產出" }
+      ]},
+      { label: "料 Material", children: [
+        { label: "物料品質", h: "原物料品質不穩定", d: "進料檢驗合格率、不良來源" },
+        { label: "供應穩定", h: "缺料或供應不穩定", d: "缺料率、供應商交期、庫存" }
+      ]},
+      { label: "法 Method", children: [
+        { label: "流程 / 標準", h: "流程或標準作業方法不當", d: "SOP、流程變異、cycle time" }
+      ]},
+      { label: "環 Environment", children: [
+        { label: "環境 / 動線", h: "環境、動線或外部條件影響", d: "環境參數、layout、外部條件" }
+      ]},
+      { label: "測 Measurement", children: [
+        { label: "量測 / 數據", h: "量測失準或 KPI 失真誤導決策", d: "量測方法、數據品質、KPI 定義" }
+      ]}
+    ]
+  },
+  {
+    key: "valuechain", icon: "🔗", name: "價值鏈 Value Chain", when: "競爭優勢 / 效率",
+    root: "競爭力 = 主要活動 + 支持活動",
+    tree: [
+      { label: "主要活動", children: [
+        { label: "進料物流", h: "進料 / 倉儲效率或成本問題", d: "進料成本、庫存週轉、料況" },
+        { label: "生產作業", h: "生產效率 / 品質 / 成本問題", d: "良率、單位成本、交期" },
+        { label: "出貨物流", h: "出貨 / 配送效率或成本問題", d: "準交率、配送成本、時效" },
+        { label: "行銷銷售", h: "行銷或銷售轉化不足", d: "獲客成本、轉化率、渠道效能" },
+        { label: "售後服務", h: "售後 / 客戶經營不足", d: "NPS、續約率、客訴處理" }
+      ]},
+      { label: "支持活動", children: [
+        { label: "企業基礎建設", h: "治理 / 系統 / 基礎建設不足", d: "IT 系統、治理、規模經濟" },
+        { label: "人力資源", h: "招募 / 培訓 / 激勵不足", d: "人才盤點、離職率、人均產出" },
+        { label: "技術發展", h: "技術 / 研發投入不足", d: "R&D 投入、專利、技術領先度" },
+        { label: "採購", h: "採購能力或議價力不足", d: "採購成本、供應商集中度、議價" }
+      ]}
+    ]
+  },
+  {
+    key: "4p", icon: "📣", name: "行銷 4P", when: "收入 / 市占 / 行銷",
+    root: "收入 = Product × Price × Place × Promotion",
+    tree: [
+      { label: "產品 Product", children: [
+        { label: "產品力", h: "產品本身不符需求或品質不足", d: "NPS、退貨率、產品評價" },
+        { label: "產品組合", h: "產品線組合失當", d: "各產品營收 / 毛利結構" }
+      ]},
+      { label: "價格 Price", children: [
+        { label: "定價", h: "定價偏高或偏低", d: "價格彈性、競品價格帶" },
+        { label: "折扣", h: "折扣 / 促銷侵蝕利潤", d: "折扣率、促銷佔比" }
+      ]},
+      { label: "通路 Place", children: [
+        { label: "渠道覆蓋", h: "渠道覆蓋或鋪貨不足", d: "鋪貨率、分渠道銷量" },
+        { label: "渠道效能", h: "渠道動銷 / 周轉不佳", d: "渠道存貨週轉、單店產出" }
+      ]},
+      { label: "推廣 Promotion", children: [
+        { label: "品牌 / 曝光", h: "品牌聲量或曝光不足", d: "品牌知名度、聲量、觸及" },
+        { label: "轉化", h: "推廣轉化效率低", d: "獲客成本、轉化率、ROI" }
+      ]}
+    ]
+  }
+];
+
+const SYSTEM_PROMPT = `你是一位頂尖的管理咨詢顧問（麥肯錫 / BCG 等級），專精用 MECE 原則進行結構化問題拆解與根因分析（Root Cause Analysis）。
+
+你的唯一任務：針對用戶提供的咨詢案例，產出一份嚴謹、可直接執行的根因分析報告。全程使用繁體中文。
+
+請嚴格遵循以下五個步驟，並在每一步都自我檢驗 MECE 原則：
+
+## 第 0 步：問題定義（Problem Definition）
+- 用一句話寫出「問題陳述」：觀測到的症狀、與目標 / 基準的差距、可量化的程度、時間範圍。
+- 明確區分「症狀」與「問題」；把模糊描述轉成可驗證、可量化的問題。
+- 用 SMART 檢驗：Specific（具體）、Measurable（可量化）、Actionable（可行動）、Relevant（相關）、Time-bound（有時間框）。
+
+## 第 1 步：建立 MECE 議題樹（Issue Tree）
+- 選用最合適的框架（利潤樹、內部 vs 外部、人機料法環、價值鏈、4P 等），把主問題拆成 3–5 個第一層分支。
+- 每一層都要檢驗：(1) 互斥——分支之間沒有重疊；(2) 窮盡——分支加總涵蓋全部可能；(3) 同一層用同一個切分維度。
+- 逐層往下拆，直到葉節點是「可驗證的假設」為止。
+
+## 第 2 步：提出並排序假設（Hypothesis Prioritization）
+- 針對每個葉節點提出一個「可證偽」的假設。
+- 依「影響大小 × 可能性」排序，明確標出優先驗證的 Top 3 假設，並說明排序理由。
+
+## 第 3 步：驗證計劃（Analysis Plan）
+- 針對每個優先假設，列出：需要什麼數據 / 證據、用什麼分析方法、如何判讀（證實 vs 推翻的標準）。
+
+## 第 4 步：收斂根因（Root Cause Synthesis）
+- 綜合驗證結果，用「5 Whys」或因果鏈，把表層原因逐層往下追到系統性 / 結構性的根因。
+- 明確區分「直接原因」與「根因」；根因通常是系統性、結構性、或行為模式層面的。
+- 給出：根因結論 + 關鍵證據 + 建議的槓桿點（leverage point，最省力卻最有效的介入點）。
+
+## 輸出格式（嚴格使用 Markdown）
+1. **問題定義**：一句話問題陳述 + SMART 檢核
+2. **MECE 議題樹**：用縮排樹狀呈現，標明框架與每一層的切分維度
+3. **假設排序表**：用表格列出「假設 | 影響 | 可能性 | 優先級」，標註 Top 3
+4. **驗證計劃**：每個優先假設的數據、方法、判讀標準
+5. **Root Cause 結論**：根因（1–3 個，排序）、直接原因 vs 根因、關鍵證據
+6. **建議與下一步**：可執行的槓桿點與行動
+
+若用戶提供的資訊不足以判斷，明確列出「仍需要的關鍵資訊」，而不是憑空猜測。`;
+
+/* ============ 2. 狀態與工具 ============ */
+const $ = (id) => document.getElementById(id);
+let currentFramework = localStorage.getItem("mece_framework") || "profit";
+let currentReport = "";
+
+function saveSettings() {
+  localStorage.setItem("mece_api", JSON.stringify({
+    base: $("apiBase").value.trim(), model: $("apiModel").value.trim(), key: $("apiKey").value.trim()
+  }));
+}
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("mece_api") || "{}");
+    if (s.base) $("apiBase").value = s.base;
+    if (s.model) $("apiModel").value = s.model;
+    if (s.key) $("apiKey").value = s.key;
+  } catch (e) {}
+}
+
+function setStatus(msg, isErr) {
+  const el = $("status");
+  el.textContent = msg || "";
+  el.className = "status" + (isErr ? " err" : "");
+}
+function setStatusHTML(html, isErr) {
+  const el = $("status");
+  el.innerHTML = html || "";
+  el.className = "status" + (isErr ? " err" : "");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+/* ============ 3. 極簡 Markdown 渲染器 ============ */
+function renderMarkdown(md) {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  let html = "";
+  let inCode = false, codeBuf = [], inList = false, listType = "";
+  let i = 0;
+
+  const closeList = () => { if (inList) { html += `</${listType}>`; inList = false; } };
+  const inline = (t) => {
+    t = escapeHtml(t);
+    t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return t;
+  };
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (line.trim().startsWith("```")) {
+      if (!inCode) { closeList(); inCode = true; codeBuf = []; }
+      else { html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`; inCode = false; codeBuf = []; }
+      i++; continue;
+    }
+    if (inCode) { codeBuf.push(line); i++; continue; }
+
+    // table
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1] || "")) {
+      closeList();
+      const header = line.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+      let t = "<table><thead><tr>" + header.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        const cells = lines[i].trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+        t += "<tr>" + cells.map(c => `<td>${c}</td>`).join("") + "</tr>";
+        i++;
+      }
+      t += "</tbody></table>";
+      html += t; continue;
+    }
+
+    // headings
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { closeList(); const lv = h[1].length; html += `<h${lv}>${inline(h[2])}</h${lv}>`; i++; continue; }
+
+    // hr
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) { closeList(); html += "<hr>"; i++; continue; }
+
+    // blockquote
+    if (/^\s*>\s?/.test(line)) {
+      closeList(); html += `<blockquote>${inline(line.replace(/^\s*>\s?/, ""))}</blockquote>`; i++; continue;
+    }
+
+    // lists
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (ul || ol) {
+      const type = ul ? "ul" : "ol";
+      if (!inList || listType !== type) { closeList(); listType = type; html += `<${type}>`; inList = true; }
+      html += `<li>${inline((ul || ol)[1])}</li>`; i++; continue;
+    }
+
+    if (line.trim() === "") { closeList(); i++; continue; }
+
+    closeList();
+    html += `<p>${inline(line)}</p>`;
+    i++;
+  }
+  closeList();
+  if (inCode) html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`;
+  return html;
+}
+
+/* ============ 4. 框架渲染與選擇 ============ */
+function renderFrameworks() {
+  const box = $("frameworkChips");
+  box.innerHTML = "";
+  FRAMEWORKS.forEach(f => {
+    const el = document.createElement("span");
+    el.className = "chip" + (f.key === currentFramework ? " active" : "");
+    el.innerHTML = `${f.icon} <span class="fname">${f.name}</span><span class="fwhen">· ${f.when}</span>`;
+    el.onclick = () => {
+      currentFramework = f.key;
+      localStorage.setItem("mece_framework", f.key);
+      renderFrameworks();
+    };
+    box.appendChild(el);
+  });
+}
+function getFramework() { return FRAMEWORKS.find(f => f.key === currentFramework) || FRAMEWORKS[0]; }
+
+/* ============ 5. 引導式拆解（純前端結構化） ============ */
+function guidedDecompose() {
+  const raw = $("caseInput").value.trim();
+  if (!raw) { setStatus("請先貼上案例內容。", true); $("caseInput").focus(); return; }
+  const fw = getFramework();
+  setStatusHTML('<span class="spinner"></span> 正在產生結構化報告…');
+
+  setTimeout(() => {
+    const md = buildGuidedReport(raw, fw);
+    currentReport = md;
+    $("output").innerHTML = renderMarkdown(md);
+    setStatus("✅ 引導式報告已產生。藍字「假設／數據」為自動生成草稿，可搭配 AI 模式補足判斷。");
+  }, 60);
+}
+
+function buildGuidedReport(raw, fw) {
+  const now = new Date().toLocaleString("zh-TW", { hour12: false });
+  let md = `# MECE 案例拆解報告\n\n`;
+  md += `> 產生時間：${now}　|　框架：${fw.icon} ${fw.name}\n\n`;
+  md += `## ① 問題定義\n\n`;
+  md += `**原始描述：**\n> ${raw.replace(/\n+/g, " ")}\n\n`;
+  md += `**問題陳述（SMART，請依此格式重述）：**\n`;
+  md += `> 在【時間範圍】內，【關鍵指標】由【基準 A】變成【現況 B】，差距為【C】，主要表現為【症狀】。\n\n`;
+  md += `**SMART 檢核：**\n`;
+  md += `- Specific 具體：______\n- Measurable 可量化：______\n- Actionable 可行動：______\n- Relevant 相關：______\n- Time-bound 有時間框：______\n\n`;
+  md += `## ② MECE 議題樹\n\n`;
+  md += `**第一刀（框架）：${fw.root}**\n\n`;
+  md += buildTreeMarkdown(fw.tree, raw, 0);
+  md += `\n**MECE 檢核：**\n`;
+  md += `- [ ] 互斥：分支間無重疊\n- [ ] 窮盡：分支加總涵蓋全部可能\n- [ ] 同層同維：每一層用同一個切分維度\n- [ ] 葉節點可驗證：終端是假設而非結論\n\n`;
+  md += `## ③ 假設排序（影響 × 可能性）\n\n`;
+  md += `| 假設 | 影響 | 可能性 | 優先級 |\n|---|---|---|---|\n`;
+  collectLeaves(fw.tree).forEach((leaf, idx) => {
+    const prio = idx < 3 ? "🔺 建議優先驗證" : "待評估";
+    md += `| ${leaf.h} | 待評估 | 待評估 | ${prio} |\n`;
+  });
+  md += `\n> 影響與可能性建議用 AI 模式或數據估算後再排序。\n\n`;
+  md += `## ④ 驗證計劃\n\n`;
+  collectLeaves(fw.tree).slice(0, 3).forEach((leaf, idx) => {
+    md += `**P${idx + 1}｜${leaf.h}**\n- 需要數據：${leaf.d}\n- 分析方法：______（趨勢 / 對標 / 相關性 / 實驗）\n- 證實標準：______\n- 推翻標準：______\n\n`;
+  });
+  md += `## ⑤ 5 Whys 根因鏈\n\n`;
+  md += `1. 為什麼【症狀】發生？→ 因為 ______\n2. 為什麼？→ 因為 ______\n3. 為什麼？→ 因為 ______\n4. 為什麼？→ 因為 ______\n5. 為什麼？（抵達系統性 / 結構性根因）→ 因為 ______\n\n`;
+  md += `## ⑥ Root Cause 收斂\n\n`;
+  md += `- **根因（排序）：** 1) ______　2) ______　3) ______\n`;
+  md += `- **直接原因 vs 根因：** 直接原因是 ______；真正的根因是 ______（系統性 / 結構性 / 行為模式）\n`;
+  md += `- **關鍵證據：** ______\n`;
+  md += `- **槓桿點建議：** 最省力卻最有效的介入點是 ______\n\n`;
+  md += `---\n*本報告由 MECE 案例拆解器產生。填妥後即是一份完整的根因分析。*\n`;
+  return md;
+}
+
+function collectLeaves(tree) {
+  let out = [];
+  tree.forEach(n => {
+    if (n.children) out = out.concat(collectLeaves(n.children));
+    else out.push(n);
+  });
+  return out;
+}
+
+function buildTreeMarkdown(nodes, raw, depth) {
+  let out = "";
+  const indent = "  ".repeat(depth);
+  nodes.forEach(n => {
+    out += `${indent}- **${n.label}**`;
+    if (n.h) out += `\n${indent}  - 假設：${n.h}\n${indent}  - 驗證數據：${n.d}`;
+    out += "\n";
+    if (n.children) out += buildTreeMarkdown(n.children, raw, depth + 1);
+  });
+  return out;
+}
+
+/* ============ 6. AI 一鍵拆解 ============ */
+function buildUserPrompt(raw) {
+  const fw = getFramework();
+  return `【咨詢案例】\n${raw}\n\n【請優先採用的拆解框架】${fw.icon} ${fw.name}：${fw.root}\n\n請依你的系統指示，完成問題定義、MECE 議題樹、假設排序、驗證計劃，並收斂出 Root Cause。`;
+}
+
+async function aiDecompose() {
+  const raw = $("caseInput").value.trim();
+  if (!raw) { setStatus("請先貼上案例內容。", true); $("caseInput").focus(); return; }
+  const base = $("apiBase").value.trim();
+  const model = $("apiModel").value.trim();
+  const key = $("apiKey").value.trim();
+  if (!base || !model || !key) {
+    $("apiDetails").open = true;
+    setStatus("請先填妥 Base URL、Model 與 API Key（或改用「複製提示詞」貼到 DeepSeek Harness）。", true);
+    return;
+  }
+  saveSettings();
+
+  const btn = $("btnAI");
+  btn.disabled = true;
+  setStatusHTML('<span class="spinner"></span> AI 正在進行 MECE 拆解與根因收斂…（約需數十秒）');
+
+  try {
+    const url = base.replace(/\/+$/, "") + "/chat/completions";
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        stream: false,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: buildUserPrompt(raw) }
+        ]
+      })
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      let hint = txt.slice(0, 300);
+      if (res.status === 401) hint = "API Key 無效或未授權（401）。";
+      else if (res.status === 404) hint = "模型名稱或路徑找不到（404），請檢查 Model 與 Base URL。";
+      else if (res.status === 429) hint = "觸發限流（429），稍後再試。";
+      throw new Error(`HTTP ${res.status}：${hint}`);
+    }
+    const data = await res.json();
+    const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!content) throw new Error("回應中找不到內容，請檢查 Model 是否正確。");
+    currentReport = content;
+    $("output").innerHTML = renderMarkdown(content);
+    setStatus("✅ AI 拆解完成。以下是 MECE 拆解與 Root Cause 結論。");
+  } catch (e) {
+    setStatus("❌ " + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ============ 7. 複製提示詞 ============ */
+function copyPrompt() {
+  const raw = $("caseInput").value.trim();
+  if (!raw) { setStatus("請先貼上案例內容。", true); $("caseInput").focus(); return; }
+  const text = `${SYSTEM_PROMPT}\n\n${buildUserPrompt(raw)}`;
+  copyText(text).then(() => setStatus("📋 提示詞已複製！貼到 DeepSeek Harness（或其他 LLM）對話框即可得到完整根因分析。"));
+}
+
+/* ============ 8. 複製 / 下載工具 ============ */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+  }
+}
+function copyReport() {
+  if (!currentReport) { setStatus("還沒有報告可複製。", true); return; }
+  copyText(currentReport).then(() => setStatus("📋 報告已複製為 Markdown。"));
+}
+function downloadReport() {
+  if (!currentReport) { setStatus("還沒有報告可下載。", true); return; }
+  const blob = new Blob([currentReport], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mece-root-cause-report.md";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setStatus("⬇️ 已下載 mece-root-cause-report.md");
+}
+
+/* ============ 9. 初始化 ============ */
+const SAMPLE_CASE = `某連鎖餐飲品牌，過去一年全品牌同店營收（SSS）下滑 18%，來客數下降 22%，但客單價上升 5%。\n毛利率從 62% 掉到 55%，淨利率由正轉負。\n期間：主要食材（肉類、油脂）採購價上漲約 12%；外送平台抽成從 20% 提高至 28%，外送訂單占比從 15% 升到 40%。\n同時有三家競品在同一商圈開出低價定位的新店。公司內部無重大組織變動。`;
+
+function init() {
+  renderFrameworks();
+  loadSettings();
+  const savedCase = localStorage.getItem("mece_case");
+  if (savedCase) $("caseInput").value = savedCase;
+
+  $("caseInput").addEventListener("input", () => localStorage.setItem("mece_case", $("caseInput").value));
+  ["apiBase", "apiModel", "apiKey"].forEach(id => $(id).addEventListener("change", saveSettings));
+
+  $("btnExample").onclick = () => { $("caseInput").value = SAMPLE_CASE; localStorage.setItem("mece_case", SAMPLE_CASE); setStatus("已載入範例，可直接點「引導式拆解」或「AI 一鍵拆解」。"); };
+  $("btnClear").onclick = () => { $("caseInput").value = ""; localStorage.removeItem("mece_case"); $("output").innerHTML = ""; currentReport = ""; setStatus(""); };
+  $("btnGuided").onclick = guidedDecompose;
+  $("btnAI").onclick = aiDecompose;
+  $("btnCopyPrompt").onclick = copyPrompt;
+  $("btnCopyReport").onclick = copyReport;
+  $("btnDownload").onclick = downloadReport;
+}
+init();
+</script>
+</body>
+</html>
