@@ -62,6 +62,8 @@ class MihoyoCollector:
                             continue
                         locs = [a.get("addressDetail") for a in (it.get("addressDetailList") or []) if a.get("addressDetail")]
                         nature = str(it.get("jobNature") or "")
+                        if "第三方" in nature:
+                            continue  # 第三方編制不採（用戶不接受）
                         is_campus = hire_type == 1 or "实习" in title or "實習" in title or "校招" in title
                         is_intern = "实习" in title or "實習" in title or nature == "实习"
                         desc = f"{title}｜職能：{it.get('competencyType') or ''}｜性質：{nature}｜項目：{it.get('objectName') or ''}"
