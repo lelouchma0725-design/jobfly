@@ -18,6 +18,7 @@ SOURCE_LABELS: dict[str, str] = {
     "ctgoodjobs": "CTgoodjobs",
     "liepin": "獵聘",
     "mihoyo": "米哈遊",
+    "ctrip": "攜程",
     "greenhouse": "Greenhouse",
     "lever": "Lever",
     "workday": "Workday",
