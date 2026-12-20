@@ -198,6 +198,26 @@ function detectListSite(url) {
 }
 
 /** 職位列表採集：第三方招聘站搜索結果頁 → 回傳入庫。 */
+async function collectMihoyoDetails() {
+  $("status").textContent = "正在查詢米哈遊崗位…";
+  $("status").className = "";
+  try {
+    const r = await bg("JOBS_FOR_DETAIL", { site: "mihoyo", limit: 200 });
+    if (!r || !r.ok) throw new Error(r?.error || "查詢失敗");
+    const jobs = (r.out && r.out.jobs) || [];
+    if (!jobs.length) {
+      $("status").textContent = "米哈遊崗位詳情已全部採集 ✓";
+      $("status").className = "ok";
+      return;
+    }
+    $("status").textContent = `發現 ${jobs.length} 個米哈遊崗位需採詳情（約 ${Math.ceil((jobs.length * 9) / 60)} 分鐘，請保持 jobs.mihoyo.com 標籤打開且已登錄，不要操作瀏覽器）…`;
+    await bg("JOB_DETAIL_COLLECT", { site: "mihoyo", jobs, batch: jobs.length });
+  } catch (e) {
+    $("status").textContent = "操作失敗: " + (e?.message || e);
+    $("status").className = "err";
+  }
+}
+
 async function backfillMissingCompany() {
   $("status").textContent = "正在查詢缺失公司名的崗位…";
   $("status").className = "";
@@ -520,5 +540,7 @@ const btnJobList = document.getElementById("btn-joblist");
 if (btnJobList) btnJobList.addEventListener("click", () => void collectJobList());
 const btnBackfill = document.getElementById("btn-backfill");
 if (btnBackfill) btnBackfill.addEventListener("click", () => void backfillMissingCompany());
+const btnMihoyo = document.getElementById("btn-mihoyo");
+if (btnMihoyo) btnMihoyo.addEventListener("click", () => void collectMihoyoDetails());
 $("fillResume").addEventListener("click", () => runAction("FILL_RESUME", {}));
 $("verify").addEventListener("click", () => runAction("VERIFY", {}));

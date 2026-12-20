@@ -184,7 +184,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               try {
                 if (j.url) {
                   if (!tab) tab = await chrome.tabs.create({ url: j.url, active: true });
-                  else await chrome.tabs.update(tab.id, { url: j.url });
+                  else if (site === "mihoyo" && j.url.includes("#")) {
+                    // 米哈遊 hash 路由：先回基址觸發整頁加載，再導航到詳情 hash
+                    await chrome.tabs.update(tab.id, { url: "https://jobs.mihoyo.com/#/" });
+                    await new Promise((r) => setTimeout(r, 2500));
+                    await chrome.tabs.update(tab.id, { url: j.url });
+                  } else {
+                    await chrome.tabs.update(tab.id, { url: j.url });
+                  }
                   await new Promise((r) => setTimeout(r, 8000));
                   let res = await chrome.scripting.executeScript({
                     target: { tabId: tab.id },
@@ -245,6 +252,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             } catch { /* 忽略 */ }
           })();
           sendResponse({ ok: true, started: true, note: "將在當前標籤順序打開職位詳情頁" });
+          break;
+        }
+        case "JOBS_FOR_DETAIL": {
+          const out = await apiFetch(`/api/rpa/jobs-for-detail?site=${encodeURIComponent(msg.site || "mihoyo")}&limit=${msg.limit || 200}`);
+          sendResponse({ ok: true, out });
           break;
         }
         case "BACKFILL_MISSING": {

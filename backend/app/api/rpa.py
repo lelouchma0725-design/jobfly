@@ -205,7 +205,7 @@ def job_list_ingest(user: CurrentUser, db: DB, payload: JobListIngestRequest) ->
     from app.collectors.pipeline import store_postings
 
     site = (payload.site or "").strip()[:40]
-    allowed = {"jobsdb", "ctgoodjobs", "liepin", "job51", "zhaopin"}
+    allowed = {"jobsdb", "ctgoodjobs", "liepin", "job51", "zhaopin", "mihoyo"}
     if site not in allowed:
         raise HTTPException(422, f"不支持的來源站點: {site}")
     posts = []
@@ -363,6 +363,22 @@ def jobs_missing_company(user: CurrentUser, db: DB, site: str = "jobsdb") -> dic
             "ORDER BY first_seen_at DESC LIMIT 100"
         ),
         {"s": site[:40]},
+    ).mappings().all()
+    return {"site": site, "count": len(rows), "jobs": [
+        {"external_id": r["external_id"], "title": r["title"], "url": r["apply_url"]} for r in rows
+    ]}
+
+@router.get("/jobs-for-detail")
+def jobs_for_detail(user: CurrentUser, db: DB, site: str = "mihoyo", limit: int = 200) -> dict:
+    """返回指定來源的職位清單（url），供 RPA 逐個打開詳情頁回傳 JD 文本。"""
+    rows = db.execute(
+        text(
+            "SELECT external_id, title, apply_url FROM job_postings "
+            "WHERE source=:s AND is_active=true "
+            "AND (description_text IS NULL OR length(description_text) < 300) "
+            "ORDER BY first_seen_at LIMIT :n"
+        ),
+        {"s": site[:40], "n": min(max(limit, 1), 500)},
     ).mappings().all()
     return {"site": site, "count": len(rows), "jobs": [
         {"external_id": r["external_id"], "title": r["title"], "url": r["apply_url"]} for r in rows
