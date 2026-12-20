@@ -72,7 +72,7 @@ class MihoyoCollector:
                             external_id=key,
                             company_name=COMPANY,
                             title=title,
-                            apply_url=f"https://jobs.mihoyo.com/#/position/detail?id={key}",
+                            apply_url=f"https://jobs.mihoyo.com/#/position/{key}",
                             location="、".join(locs) or None,
                             department=str(it.get("competencyType") or "") or None,
                             description_text=desc,
